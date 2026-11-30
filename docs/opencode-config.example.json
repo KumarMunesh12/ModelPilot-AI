@@ -1,0 +1,28 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "modelpilot": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "ModelPilot AI (Gemini Router)",
+      "options": {
+        "baseURL": "http://127.0.0.1:8000/v1",
+        "apiKey": "{env:MODELPILOT_API_KEY}"
+      },
+      "models": {
+        "modelpilot/auto": {
+          "name": "ModelPilot Auto (Gemini)"
+        },
+        "modelpilot/economy": {
+          "name": "ModelPilot Economy (Gemini)"
+        },
+        "modelpilot/balanced": {
+          "name": "ModelPilot Balanced (Gemini)"
+        },
+        "modelpilot/reasoning": {
+          "name": "ModelPilot Reasoning (Gemini)"
+        }
+      }
+    }
+  },
+  "model": "modelpilot/modelpilot/auto"
+}

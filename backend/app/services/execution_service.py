@@ -259,6 +259,67 @@ class ExecutionService:
                 )
                 continue
 
+        # Bounded degraded fallback: if strict candidates failed due to quota/availability (429/503/404),
+        # try the highest-capability remaining model that still respects budget and context limits.
+        if (
+            response is None
+            and model_override is None
+            and last_error is not None
+            and (last_error.retryable or last_error.status_code == 404)
+            and len(attempts) < MAX_FALLBACK_ATTEMPTS
+        ):
+            tried_ids = {a.model_id for a in attempts}
+            degraded_candidates = [
+                m
+                for m in self._registry.list_models()
+                if m.model_id not in tried_ids
+                and m.availability != "unavailable"
+                and (
+                    task_plan is None
+                    or m.context_window is None
+                    or task_plan.estimated_input_tokens <= m.context_window
+                )
+                and (
+                    budget_usd is None
+                    or (
+                        task_plan is not None
+                        and (c := m.estimate_cost(task_plan.estimated_input_tokens, task_plan.estimated_output_tokens))
+                        is not None
+                        and c <= budget_usd
+                    )
+                )
+            ]
+            degraded_candidates.sort(key=lambda m: (-m.max_recommended_complexity, m.model_id))
+            for fallback_spec in degraded_candidates[: MAX_FALLBACK_ATTEMPTS - len(attempts)]:
+                try:
+                    response = await self._provider.generate(
+                        model=fallback_spec.model_id,
+                        contents=prompt,
+                        system_instruction=effective_system,
+                        temperature=temperature,
+                        max_output_tokens=max_output_tokens,
+                    )
+                    executed_model = fallback_spec.model_id
+                    attempts.append(
+                        ExecutionAttempt(
+                            model_id=fallback_spec.model_id,
+                            status="completed",
+                            latency_ms=response.latency_ms,
+                        )
+                    )
+                    break
+                except GeminiProviderError as exc:
+                    attempts.append(
+                        ExecutionAttempt(
+                            model_id=fallback_spec.model_id,
+                            status="failed",
+                            error_code=exc.error_code,
+                            error_message=exc.message,
+                        )
+                    )
+                    last_error = exc
+                    continue
+
         if response is None or executed_model is None:
             failed_record = ExecutionResult(
                 task_id=task_id,

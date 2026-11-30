@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "modelpilot-ai": {
+      "command": "/home/munesh-kumar/ModelPilot/backend/.venv/bin/python",
+      "args": ["-m", "app.integrations.mcp_server"],
+      "cwd": "/home/munesh-kumar/ModelPilot/backend",
+      "env": {
+        "PYTHONPATH": "/home/munesh-kumar/ModelPilot/backend"
+      }
+    }
+  }
+}
